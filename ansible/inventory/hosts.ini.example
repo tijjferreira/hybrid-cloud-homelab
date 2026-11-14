@@ -1,0 +1,74 @@
+# ==============================================================================
+# HYBRID CLOUD HOME LAB - ANSIBLE INVENTORY TEMPLATE
+# ==============================================================================
+# Copie este arquivo para 'hosts.ini' e preencha com os IPs reais do seu ambiente.
+# Comando: cp ansible/inventory/hosts.ini.example ansible/inventory/hosts.ini
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# AZ-1: PRIMARY LOCAL SITE (Acer Nitro 5 / Primary Hypervisor & Nodes)
+# ------------------------------------------------------------------------------
+[az1_servers]
+nitro-control-node ansible_connection=local
+nitro-worker-01    ansible_host=192.168.1.101 ansible_user=ubuntu
+nitro-worker-02    ansible_host=192.168.1.102 ansible_user=ubuntu
+
+[az1_servers:vars]
+availability_zone=us-east-1a-simulated
+site_location=on-premises-primary
+
+# ------------------------------------------------------------------------------
+# AZ-2: SECONDARY LOCAL SITE (HP EliteBook 2560p / Secondary Proxmox)
+# ------------------------------------------------------------------------------
+[az2_servers]
+hp-proxmox-node    ansible_host=192.168.1.201 ansible_user=root
+hp-storage-backup  ansible_host=192.168.1.202 ansible_user=sysadmin
+
+[az2_servers:vars]
+availability_zone=us-east-1b-simulated
+site_location=on-premises-secondary
+
+# ------------------------------------------------------------------------------
+# LOCAL EDGE & GATEWAY (Dell Vostro 3486 / Network & Storage Services)
+# ------------------------------------------------------------------------------
+[local_edge]
+vostro-gateway     ansible_host=192.168.1.254 ansible_user=admin
+
+[local_edge:vars]
+role=network-gateway-and-dns
+
+# ------------------------------------------------------------------------------
+# CLOUD EDGE (Oracle Cloud Infrastructure OCI / Public Ingress & VPN)
+# ------------------------------------------------------------------------------
+[cloud_edge]
+oci-public-proxy   ansible_host=203.0.113.45 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/oci_lab.id_ed25519
+
+[cloud_edge:vars]
+availability_zone=oci-sa-saopaulo-1
+site_location=cloud-public-edge
+
+# ------------------------------------------------------------------------------
+# GRUPOS COMPOSTOS (AGRUPAMENTOS LÓGICOS)
+# ------------------------------------------------------------------------------
+# Todos os nós locais (AZ-1 + AZ-2 + Local Edge)
+[onprem:children]
+az1_servers
+az2_servers
+local_edge
+
+# Todos os servidores de armazenamento (Local Edge + AZ-2 Backup)
+[storage_nodes]
+vostro-gateway
+hp-storage-backup
+
+# Todos os hosts gerenciados do ecossistema híbrido
+[lab_all:children]
+onprem
+cloud_edge
+
+# ------------------------------------------------------------------------------
+# VARIÁVEIS GLOBAIS DE CONEXÃO E CONFIGURAÇÃO
+# ------------------------------------------------------------------------------
+[lab_all:vars]
+ansible_python_interpreter=/usr/bin/python3
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
